@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Загрузка и скачивание фото</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="container">
+    <h1> Загрузка фото</h1>
+
+    <form id="uploadForm" enctype="multipart/form-data">
+      <input type="file" name="photo" accept="image/*" required>
+      <button type="submit">Загрузить</button>
+    </form>
+
+    <div id="status"></div>
+
+    <hr>
+
+    <h2>Доступные изображения</h2>
+    <div id="photos" class="photos-grid"></div>
+  </div>
+
+  <script>
+
+    document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+
+      const status = document.getElementById('status');
+      status.textContent = 'Загрузка...';
+      status.className = 'status info';
+
+      try {
+        const res = await fetch('/upload', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Неизвестная ошибка');
+        status.className = 'status success';
+        status.textContent = ` ${data.originalname} сохранено как ${data.filename}`;
+        loadPhotos(); // обновить список
+        e.target.reset();
+      } catch (err) {
+        status.className = 'status error';
+        status.textContent = ` ${err.message}`;
+      }
+    });
+
+
+    async function loadPhotos() {
+      const div = document.getElementById('photos');
+      try {
+        const res = await fetch('/photos');
+        const files = await res.json();
+        if (files.length === 0) {
+          div.innerHTML = '<p>Нет загруженных изображений.</p>';
+        } else {
+          div.innerHTML = files.map(f => `
+            <div class="photo-card">
+              <img src="/uploads/${encodeURIComponent(f)}" alt="${f}" loading="lazy">
+              <div class="photo-actions">
+                <a href="/download/${encodeURIComponent(f)}" class="btn download">Скачать</a>
+                <small>${f}</small>
+              </div>
+            </div>
+          `).join('');
+        }
+      } catch (err) {
+        div.innerHTML = `<p class="error">Не удалось загрузить список: ${err.message}</p>`;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', loadPhotos);
+  </script>
+</body>
+</html>
